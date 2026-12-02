@@ -1,0 +1,59 @@
+@model PagedList<Employee>
+@{
+    ViewData["Title"] = "Employees";
+    var counts = (Dictionary<int, int>)ViewBag.AssetCounts;
+    var p = Model;
+}
+<div class="page-header">
+    <div>
+        <h1>Employees</h1>
+        <div class="subtitle">People who can be assigned equipment and raise support tickets</div>
+    </div>
+    <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Add employee</a>
+</div>
+
+<div class="card-ad">
+    <form method="get" class="filter-bar">
+        <input type="search" name="search" value="@ViewBag.Search" class="form-control" style="max-width:260px" placeholder="Name, staff ID, email..." />
+        <select name="departmentId" class="form-select" style="max-width:220px" asp-items="(IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Departments">
+            <option value="">All departments</option>
+        </select>
+        <div class="form-check ms-1">
+            <input class="form-check-input" type="checkbox" name="showInactive" value="true" id="showInactive" checked="@((bool)ViewBag.ShowInactive)" />
+            <label class="form-check-label small" for="showInactive">Include inactive</label>
+        </div>
+        <button class="btn btn-light" type="submit"><i class="bi bi-funnel me-1"></i>Apply</button>
+    </form>
+
+    @if (p.Items.Count == 0)
+    {
+        <div class="empty"><i class="bi bi-people"></i>No employees found.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-ad">
+                <thead><tr><th>Name</th><th>Staff ID</th><th>Department</th><th>Contact</th><th class="text-center">Assets</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var e in p.Items)
+                {
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="avatar avatar-sm">@Ui.Initials(e.FullName)</span>
+                                <div><a class="cell-main" asp-action="Details" asp-route-id="@e.Id">@e.FullName</a><div class="cell-sub">@e.Designation</div></div>
+                            </div>
+                        </td>
+                        <td class="mono">@(e.StaffNumber ?? "-")</td>
+                        <td>@e.Department?.Name</td>
+                        <td><div class="small">@e.Email</div><div class="cell-sub">@e.Phone</div></td>
+                        <td class="text-center fw-semibold">@counts.GetValueOrDefault(e.Id)</td>
+                        <td class="text-end">@if (!e.IsActive) { <span class="pill pill-muted">Inactive</span> }</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="(p.PageNumber, p.TotalPages, p.FirstItem, p.LastItem, p.TotalCount)" />
+    }
+</div>

@@ -1,0 +1,29 @@
+@model (int Page, int TotalPages, int First, int Last, int Total)
+@{
+    // Rebuild the current query string with a different page number.
+    string Url(int page)
+    {
+        var q = Context.Request.Query.Where(kv => kv.Key != "page")
+            .Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value.ToString())}").ToList();
+        q.Add($"page={page}");
+        return Context.Request.Path + "?" + string.Join("&", q);
+    }
+    var start = Math.Max(1, Model.Page - 2);
+    var end = Math.Min(Model.TotalPages, Model.Page + 2);
+}
+<div class="d-flex justify-content-between align-items-center px-3 py-2 border-top flex-wrap gap-2">
+    <span class="small text-muted">Showing @Model.First-@Model.Last of @Model.Total</span>
+    @if (Model.TotalPages > 1)
+    {
+        <nav aria-label="Pages">
+            <ul class="pagination pagination-sm">
+                <li class="page-item @(Model.Page == 1 ? "disabled" : "")"><a class="page-link" href="@Url(Model.Page - 1)">Previous</a></li>
+                @for (var i = start; i <= end; i++)
+                {
+                    <li class="page-item @(i == Model.Page ? "active" : "")"><a class="page-link" href="@Url(i)">@i</a></li>
+                }
+                <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")"><a class="page-link" href="@Url(Model.Page + 1)">Next</a></li>
+            </ul>
+        </nav>
+    }
+</div>

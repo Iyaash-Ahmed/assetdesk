@@ -1,0 +1,65 @@
+@using AssetDesk.Web.Controllers
+@{
+    ViewData["Title"] = "Settings";
+    var deps = (List<LookupRow>)ViewBag.Departments;
+    var cats = (List<LookupRow>)ViewBag.Categories;
+}
+<div class="page-header">
+    <div>
+        <h1>Settings</h1>
+        <div class="subtitle">Departments and asset categories used across AssetDesk</div>
+    </div>
+</div>
+
+<div class="row g-3">
+    @foreach (var grp in new[] { ("Departments", deps, "Department", "Code", "Active staff"), ("Asset categories", cats, "Category", "Description", "Assets") })
+    {
+        var isDep = grp.Item3 == "Department";
+        <div class="col-xl-6">
+            <div class="card-ad h-100">
+                <div class="card-head"><h2>@grp.Item1</h2><span class="small text-muted">@grp.Item2.Count</span></div>
+                <div class="table-responsive">
+                    <table class="table table-ad">
+                        <thead><tr><th>Name</th><th>@grp.Item4</th><th class="text-center">@grp.Item5</th><th></th></tr></thead>
+                        <tbody>
+                        @foreach (var row in grp.Item2)
+                        {
+                            <tr>
+                                <td class="cell-main">@row.Name</td>
+                                <td class="@(isDep ? "mono" : "small text-muted")">@(row.Extra ?? "-")</td>
+                                <td class="text-center">@row.Count</td>
+                                <td class="text-end text-nowrap">
+                                    <button class="btn btn-sm btn-link text-muted p-0 me-2" type="button" title="Rename"
+                                            data-bs-toggle="collapse" data-bs-target="#edit-@grp.Item3-@row.Id"><i class="bi bi-pencil"></i></button>
+                                    <form asp-action="@(isDep ? "DeleteDepartment" : "DeleteCategory")" asp-route-id="@row.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Delete this item?');">
+                                        <button class="btn btn-sm btn-link text-muted p-0" title="Delete"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <tr class="collapse" id="edit-@grp.Item3-@row.Id">
+                                <td colspan="4" class="bg-light">
+                                    <form asp-action="@(isDep ? "SaveDepartment" : "SaveCategory")" method="post" class="d-flex gap-2">
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <input class="form-control form-control-sm" name="name" value="@row.Name" maxlength="100" required />
+                                        <input class="form-control form-control-sm" name="@(isDep ? "code" : "description")" value="@row.Extra" placeholder="@grp.Item4" />
+                                        <button class="btn btn-sm btn-primary" type="submit">Save</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="card-body border-top">
+                    <form asp-action="@(isDep ? "SaveDepartment" : "SaveCategory")" method="post" class="d-flex gap-2">
+                        <input type="hidden" name="id" value="0" />
+                        <input class="form-control" name="name" placeholder="New @grp.Item3.ToLowerInvariant() name" maxlength="100" required />
+                        <input class="form-control" name="@(isDep ? "code" : "description")" placeholder="@grp.Item4 (optional)" style="max-width:@(isDep ? "140px" : "220px")" />
+                        <button class="btn btn-light text-nowrap" type="submit"><i class="bi bi-plus-lg me-1"></i>Add</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+</div>

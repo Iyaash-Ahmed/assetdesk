@@ -1,0 +1,94 @@
+@model AssetFormViewModel
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "Add asset" : $"Edit {Model.AssetTag}";
+}
+<div class="breadcrumb-lite"><a asp-action="Index">Assets</a> / @(isNew ? "New" : Model.AssetTag)</div>
+<div class="page-header">
+    <div>
+        <h1>@(isNew ? "Add asset" : "Edit asset")</h1>
+        <div class="subtitle">@(isNew ? "New assets start in stock. Assign them to an employee from the asset page." : "Assignment and status are changed from the asset page.")</div>
+    </div>
+</div>
+
+<form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@(isNew ? null : Model.Id)" method="post">
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="card-ad mb-3">
+                <div class="card-head"><h2>Identification</h2></div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="AssetTag" class="form-label"></label>
+                            <input asp-for="AssetTag" class="form-control mono" />
+                            <span asp-validation-for="AssetTag" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-8">
+                            <label asp-for="Name" class="form-label"></label>
+                            <input asp-for="Name" class="form-control" />
+                            <span asp-validation-for="Name" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="CategoryId" class="form-label"></label>
+                            <select asp-for="CategoryId" asp-items="Model.Categories" class="form-select"><option value="">Choose...</option></select>
+                            <span asp-validation-for="CategoryId" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Brand" class="form-label"></label>
+                            <input asp-for="Brand" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="Model" class="form-label"></label>
+                            <input asp-for="Model" class="form-control" />
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="SerialNumber" class="form-label"></label>
+                            <input asp-for="SerialNumber" class="form-control mono" />
+                            <span asp-validation-for="SerialNumber" class="text-danger"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Location" class="form-label"></label>
+                            <input asp-for="Location" class="form-control" placeholder="e.g. Server room" />
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="Notes" class="form-label"></label>
+                            <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card-ad mb-3">
+                <div class="card-head"><h2>Purchase and warranty</h2></div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label asp-for="PurchaseDate" class="form-label"></label>
+                        <input asp-for="PurchaseDate" class="form-control" />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="PurchaseCost" class="form-label"></label>
+                        <input asp-for="PurchaseCost" class="form-control" step="0.01" min="0" />
+                        <span asp-validation-for="PurchaseCost" class="text-danger"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Supplier" class="form-label"></label>
+                        <input asp-for="Supplier" class="form-control" />
+                    </div>
+                    <div>
+                        <label asp-for="WarrantyExpiry" class="form-label"></label>
+                        <input asp-for="WarrantyExpiry" class="form-control" />
+                        <span asp-validation-for="WarrantyExpiry" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">@(isNew ? "Create asset" : "Save changes")</button>
+                <a class="btn btn-light" asp-action="@(isNew ? "Index" : "Details")" asp-route-id="@(isNew ? null : Model.Id)">Cancel</a>
+            </div>
+        </div>
+    </div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

@@ -1,0 +1,110 @@
+﻿@inject UserManager<ApplicationUser> UserManager
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentUser = await UserManager.GetUserAsync(User);
+    var isAdmin = User.IsInRole(Roles.Admin);
+    var isItTeam = isAdmin || User.IsInRole(Roles.Technician);
+    var role = isAdmin ? "Administrator" : User.IsInRole(Roles.Technician) ? "Technician" : "Staff";
+    string Active(string name) => string.Equals(controller, name, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - AssetDesk</title>
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar">
+        <a class="brand" asp-controller="Dashboard" asp-action="Index"><span class="brand-mark">AD</span> AssetDesk</a>
+
+        @if (isItTeam)
+        {
+            <div class="nav-section">Overview</div>
+            <a class="side-link @Active("Dashboard")" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+            <a class="side-link @Active("Reports")" asp-controller="Reports" asp-action="Index"><i class="bi bi-bar-chart-line"></i> Reports</a>
+
+            <div class="nav-section">Inventory</div>
+            <a class="side-link @Active("Assets")@Active("Maintenance")" asp-controller="Assets" asp-action="Index"><i class="bi bi-pc-display"></i> Assets</a>
+            <a class="side-link @Active("Employees")" asp-controller="Employees" asp-action="Index"><i class="bi bi-people"></i> Employees</a>
+        }
+
+        <div class="nav-section">Helpdesk</div>
+        <a class="side-link @Active("Tickets")" asp-controller="Tickets" asp-action="Index"><i class="bi bi-life-preserver"></i> @(isItTeam ? "Tickets" : "My requests")</a>
+        <a class="side-link" asp-controller="Tickets" asp-action="Create"><i class="bi bi-plus-circle"></i> New request</a>
+
+        @if (isAdmin)
+        {
+            <div class="nav-section">Administration</div>
+            <a class="side-link @Active("Users")" asp-controller="Users" asp-action="Index"><i class="bi bi-person-gear"></i> Users</a>
+            <a class="side-link @Active("Settings")" asp-controller="Settings" asp-action="Index"><i class="bi bi-sliders"></i> Settings</a>
+        }
+
+        <div class="sidebar-footer">AssetDesk &middot; IT asset and helpdesk</div>
+    </aside>
+
+    <div class="main">
+        <header class="topbar">
+            @if (isItTeam)
+            {
+                <form class="search position-relative" asp-controller="Assets" asp-action="Index" method="get" role="search">
+                    <i class="bi bi-search"></i>
+                    <input class="form-control" type="search" name="search" placeholder="Search assets by tag, serial or user" aria-label="Search assets" />
+                </form>
+            }
+            else
+            {
+                <div></div>
+            }
+            <div class="dropdown">
+                <a class="d-flex align-items-center gap-2 text-reset" href="#" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="avatar">@Ui.Initials(currentUser?.FullName)</span>
+                    <span class="d-none d-md-block lh-sm">
+                        <span class="d-block fw-semibold">@currentUser?.FullName</span>
+                        <span class="d-block small text-muted">@role</span>
+                    </span>
+                    <i class="bi bi-chevron-down small text-muted"></i>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                    <li><span class="dropdown-item-text small text-muted">@currentUser?.Email</span></li>
+                    <li><hr class="dropdown-divider" /></li>
+                    <li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword"><i class="bi bi-key me-2"></i>Change password</a></li>
+                    <li>
+                        <form asp-controller="Account" asp-action="Logout" method="post">
+                            <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right me-2"></i>Sign out</button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+        </header>
+
+        <main class="content">
+            @if (TempData["Success"] is string ok)
+            {
+                <div class="alert alert-success alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+                    <i class="bi bi-check-circle"></i><span>@ok</span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
+            @if (TempData["Error"] is string err)
+            {
+                <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+                    <i class="bi bi-exclamation-triangle"></i><span>@err</span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+</div>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

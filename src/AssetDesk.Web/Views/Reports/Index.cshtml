@@ -1,0 +1,153 @@
+@model ReportsViewModel
+@{
+    ViewData["Title"] = "Reports";
+    var today = DateTime.Today;
+}
+<div class="page-header">
+    <div>
+        <h1>Reports</h1>
+        <div class="subtitle">Inventory value, workload and warranty exposure</div>
+    </div>
+    <div class="dropdown">
+        <button class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-download me-1"></i>Export</button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+            <li><a class="dropdown-item" asp-controller="Assets" asp-action="Export">Asset register (CSV)</a></li>
+            <li><a class="dropdown-item" asp-controller="Assets" asp-action="Export" asp-route-warranty="expiring">Warranties expiring in 60 days (CSV)</a></li>
+            <li><a class="dropdown-item" asp-controller="Tickets" asp-action="Export" asp-route-view="all">All tickets (CSV)</a></li>
+            <li><a class="dropdown-item" asp-action="Maintenance">Maintenance log (CSV)</a></li>
+        </ul>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <div class="card-ad stat h-100">
+            <div class="label"><span class="stat-icon ic-blue"><i class="bi bi-cash-stack"></i></span>Inventory value (active)</div>
+            <div class="value">@Format.Money(Model.Categories.Sum(c => c.Value)).Replace(".00", "")</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card-ad stat h-100">
+            <div class="label"><span class="stat-icon ic-amber"><i class="bi bi-tools"></i></span>Maintenance spend @today.Year</div>
+            <div class="value">@Format.Money(Model.MaintenanceCostThisYear).Replace(".00", "")</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card-ad stat h-100">
+            <div class="label"><span class="stat-icon ic-red"><i class="bi bi-shield-exclamation"></i></span>Active assets out of warranty</div>
+            <div class="value">@Model.WarrantyExpired.Count</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-xl-7">
+        <div class="card-ad h-100">
+            <div class="card-head"><h2>Inventory by category</h2></div>
+            <div class="table-responsive">
+                <table class="table table-ad">
+                    <thead><tr><th>Category</th><th class="text-end">Total</th><th class="text-end">In use</th><th class="text-end">In stock</th><th class="text-end">In repair</th><th class="text-end">Retired</th><th class="text-end">Value (MVR)</th></tr></thead>
+                    <tbody>
+                    @foreach (var c in Model.Categories)
+                    {
+                        <tr>
+                            <td class="cell-main">@c.Category</td>
+                            <td class="text-end fw-semibold">@c.Total</td>
+                            <td class="text-end">@c.InUse</td>
+                            <td class="text-end">@c.InStock</td>
+                            <td class="text-end">@c.InRepair</td>
+                            <td class="text-end text-muted">@c.Retired</td>
+                            <td class="text-end">@c.Value.ToString("N0")</td>
+                        </tr>
+                    }
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-semibold">
+                            <td class="ps-3">Total</td>
+                            <td class="text-end">@Model.Categories.Sum(c => c.Total)</td>
+                            <td class="text-end">@Model.Categories.Sum(c => c.InUse)</td>
+                            <td class="text-end">@Model.Categories.Sum(c => c.InStock)</td>
+                            <td class="text-end">@Model.Categories.Sum(c => c.InRepair)</td>
+                            <td class="text-end">@Model.Categories.Sum(c => c.Retired)</td>
+                            <td class="text-end pe-3">@Model.Categories.Sum(c => c.Value).ToString("N0")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-5">
+        <div class="card-ad h-100">
+            <div class="card-head"><h2>Equipment by department</h2></div>
+            <div class="table-responsive">
+                <table class="table table-ad">
+                    <thead><tr><th>Department</th><th class="text-end">Staff</th><th class="text-end">Assets</th><th class="text-end">Value (MVR)</th></tr></thead>
+                    <tbody>
+                    @foreach (var d in Model.Departments)
+                    {
+                        <tr><td class="cell-main">@d.Department</td><td class="text-end">@d.Employees</td><td class="text-end">@d.Assets</td><td class="text-end">@d.Value.ToString("N0")</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-body small text-muted border-top">Shared equipment (printers, network and CCTV) is not assigned to a person and is not counted here.</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-5">
+        <div class="card-ad h-100">
+            <div class="card-head"><h2>Technician workload</h2><span class="small text-muted">Resolved in last 30 days</span></div>
+            @if (Model.Technicians.Count == 0)
+            {
+                <div class="empty"><i class="bi bi-person-workspace"></i>No assigned tickets yet.</div>
+            }
+            else
+            {
+                <table class="table table-ad">
+                    <thead><tr><th>Technician</th><th class="text-end">Open</th><th class="text-end">Resolved</th><th class="text-end">Avg. hours</th></tr></thead>
+                    <tbody>
+                    @foreach (var t in Model.Technicians)
+                    {
+                        <tr>
+                            <td><span class="d-inline-flex align-items-center gap-2"><span class="avatar avatar-sm">@Ui.Initials(t.Technician)</span><span class="cell-main">@t.Technician</span></span></td>
+                            <td class="text-end">@t.Open</td>
+                            <td class="text-end">@t.ResolvedLast30</td>
+                            <td class="text-end">@(t.AvgHours?.ToString("0.#") ?? "-")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+    <div class="col-xl-7">
+        <div class="card-ad h-100">
+            <div class="card-head"><h2>Active assets out of warranty</h2><span class="small text-muted">Candidates for replacement planning</span></div>
+            @if (Model.WarrantyExpired.Count == 0)
+            {
+                <div class="empty"><i class="bi bi-shield-check"></i>Every active asset is under warranty.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-ad">
+                        <thead><tr><th>Asset</th><th>Category</th><th>Assigned to</th><th>Expired</th></tr></thead>
+                        <tbody>
+                        @foreach (var a in Model.WarrantyExpired)
+                        {
+                            <tr>
+                                <td><a class="cell-main" asp-controller="Assets" asp-action="Details" asp-route-id="@a.Id">@a.Name</a><div class="cell-sub"><span class="mono">@a.AssetTag</span> &middot; @a.Brand @a.Model</div></td>
+                                <td>@a.Category?.Name</td>
+                                <td>@(a.AssignedEmployee?.FullName ?? a.Location ?? "-")</td>
+                                <td class="text-nowrap">@Format.Date(a.WarrantyExpiry)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

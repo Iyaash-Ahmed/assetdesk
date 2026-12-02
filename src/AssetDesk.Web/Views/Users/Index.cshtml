@@ -1,0 +1,36 @@
+@model List<UserListItem>
+@{
+    ViewData["Title"] = "Users";
+}
+<div class="page-header">
+    <div>
+        <h1>Users</h1>
+        <div class="subtitle">Accounts that can sign in to AssetDesk</div>
+    </div>
+    <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Add user</a>
+</div>
+
+<div class="card-ad">
+    <div class="table-responsive">
+        <table class="table table-ad">
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var u in Model)
+            {
+                <tr>
+                    <td><span class="d-inline-flex align-items-center gap-2"><span class="avatar avatar-sm">@Ui.Initials(u.FullName)</span><span class="cell-main">@u.FullName</span></span></td>
+                    <td>@u.Email</td>
+                    <td><span class="pill @(u.Role == Roles.Admin ? "pill-primary" : u.Role == Roles.Technician ? "pill-info" : "pill-neutral")">@u.Role</span></td>
+                    <td>@(u.IsActive ? Html.Raw("<span class=\"pill pill-success\">Active</span>") : Html.Raw("<span class=\"pill pill-muted\">Disabled</span>"))</td>
+                    <td class="small text-muted">@Format.Date(u.CreatedAt.ToLocalTime())</td>
+                    <td class="text-end"><a class="btn btn-sm btn-light" asp-action="Edit" asp-route-id="@u.Id">Edit</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-body border-top small text-muted">
+        <strong>Admin</strong>: everything, including users and settings. <strong>Technician</strong>: assets, employees, all tickets and reports.
+        <strong>Staff</strong>: raise and follow their own support requests.
+    </div>
+</div>

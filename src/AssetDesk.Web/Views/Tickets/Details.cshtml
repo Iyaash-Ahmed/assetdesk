@@ -1,0 +1,164 @@
+@model TicketDetailsViewModel
+@{
+    var t = Model.Ticket;
+    ViewData["Title"] = t.Number;
+    var hours = t.ResolvedAt.HasValue ? (t.ResolvedAt.Value - t.CreatedAt).TotalHours : (double?)null;
+}
+<div class="breadcrumb-lite"><a asp-action="Index">@(Model.IsItTeam ? "Tickets" : "My requests")</a> / @t.Number</div>
+<div class="page-header">
+    <div>
+        <h1>@t.Title</h1>
+        <div class="subtitle d-flex align-items-center gap-2 flex-wrap">
+            <span class="mono">@t.Number</span> @Ui.Badge(t.Status) @Ui.Badge(t.Priority)
+            <span>&middot; opened @Format.DateTime(t.CreatedAt) by @(t.RequestedBy?.FullName ?? "unknown")</span>
+        </div>
+    </div>
+    @if (Model.IsItTeam)
+    {
+        <div class="d-flex gap-2">
+            @if (t.AssignedToId == null)
+            {
+                <form asp-action="Assign" asp-route-id="@t.Id" method="post">
+                    <input type="hidden" name="toMe" value="true" />
+                    <button class="btn btn-light" type="submit"><i class="bi bi-person-check me-1"></i>Take ticket</button>
+                </form>
+            }
+            <a class="btn btn-light" asp-action="Edit" asp-route-id="@t.Id"><i class="bi bi-pencil me-1"></i>Edit</a>
+            @if (t.IsOpen)
+            {
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#resolveModal"><i class="bi bi-check2-circle me-1"></i>Resolve</button>
+            }
+        </div>
+    }
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card-ad mb-3">
+            <div class="card-head"><h2>Description</h2><span class="small text-muted">@t.Category.DisplayName()</span></div>
+            <div class="card-body" style="white-space:pre-line">@t.Description</div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(t.Resolution))
+        {
+            <div class="card-ad mb-3" style="border-color:#bfe5cc">
+                <div class="card-head" style="background:#f3fbf6"><h2 class="text-success"><i class="bi bi-check2-circle me-1"></i>Resolution</h2>
+                    <span class="small text-muted">@Format.DateTime(t.ResolvedAt)@(hours.HasValue ? $" · {hours:0.#} h after opening" : "")</span></div>
+                <div class="card-body" style="white-space:pre-line">@t.Resolution</div>
+            </div>
+        }
+
+        <div class="card-ad">
+            <div class="card-head"><h2>Activity</h2><span class="small text-muted">@t.Comments.Count(c => !c.IsSystem) update(s)</span></div>
+            <div class="card-body pt-1">
+                @if (t.Comments.Count == 0)
+                {
+                    <div class="text-muted small py-3">No activity yet.</div>
+                }
+                <ul class="timeline">
+                    @foreach (var c in t.Comments)
+                    {
+                        if (c.IsSystem)
+                        {
+                            <li class="system"><i class="bi bi-arrow-repeat"></i><span>@c.Body by @c.Author?.FullName &middot; @Format.Ago(c.CreatedAt)</span></li>
+                        }
+                        else
+                        {
+                            <li>
+                                <span class="avatar">@Ui.Initials(c.Author?.FullName)</span>
+                                <div class="flex-grow-1">
+                                    <div><span class="fw-semibold">@c.Author?.FullName</span> <span class="small text-muted">&middot; @Format.DateTime(c.CreatedAt)</span></div>
+                                    <div class="comment-body">@c.Body</div>
+                                </div>
+                            </li>
+                        }
+                    }
+                </ul>
+
+                @if (t.Status != TicketStatus.Closed)
+                {
+                    <form asp-action="Comment" asp-route-id="@t.Id" method="post" class="mt-3">
+                        <label asp-for="NewComment" class="form-label"></label>
+                        <textarea asp-for="NewComment" class="form-control mb-2" rows="3" placeholder="@(Model.IsItTeam ? "Progress notes, questions for the user..." : "Add more information for the IT team")"></textarea>
+                        <button class="btn btn-primary btn-sm" type="submit">Post update</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card-ad mb-3">
+            <div class="card-head"><h2>Details</h2></div>
+            <div class="card-body">
+                <dl class="dl-grid" style="grid-template-columns:120px 1fr">
+                    <dt>Status</dt><dd>@Ui.Badge(t.Status)</dd>
+                    <dt>Priority</dt><dd>@Ui.Badge(t.Priority)</dd>
+                    <dt>Category</dt><dd>@t.Category.DisplayName()</dd>
+                    <dt>Requested for</dt><dd>@(t.Employee != null ? $"{t.Employee.FullName}" : "-")
+                        @if (t.Employee?.Department != null) { <div class="cell-sub">@t.Employee.Department.Name</div> }</dd>
+                    <dt>Asset</dt>
+                    <dd>
+                        @if (t.Asset != null)
+                        {
+                            if (Model.IsItTeam) { <a class="mono" asp-controller="Assets" asp-action="Details" asp-route-id="@t.Asset.Id">@t.Asset.AssetTag</a> }
+                            else { <span class="mono">@t.Asset.AssetTag</span> }
+                            <div class="cell-sub">@t.Asset.Name @t.Asset.Model</div>
+                        }
+                        else { <span>-</span> }
+                    </dd>
+                    <dt>Assigned to</dt><dd>@(t.AssignedTo?.FullName ?? "Unassigned")</dd>
+                    <dt>Last update</dt><dd>@Format.DateTime(t.UpdatedAt)</dd>
+                </dl>
+            </div>
+        </div>
+
+        @if (Model.IsItTeam)
+        {
+            <div class="card-ad mb-3">
+                <div class="card-head"><h2>Assign</h2></div>
+                <div class="card-body">
+                    <form asp-action="Assign" asp-route-id="@t.Id" method="post" class="d-flex gap-2">
+                        <select name="technicianId" class="form-select" asp-items="Model.Technicians"><option value="">Unassigned</option></select>
+                        <button class="btn btn-light" type="submit">Save</button>
+                    </form>
+                </div>
+            </div>
+            <div class="card-ad">
+                <div class="card-head"><h2>Change status</h2></div>
+                <div class="card-body d-flex flex-wrap gap-2">
+                    @{
+                        var next = t.IsOpen
+                            ? new[] { TicketStatus.Open, TicketStatus.InProgress, TicketStatus.OnHold }.Where(s => s != t.Status)
+                            : t.Status == TicketStatus.Resolved ? new[] { TicketStatus.Closed, TicketStatus.Open } : new[] { TicketStatus.Open };
+                    }
+                    @foreach (var s in next)
+                    {
+                        <form asp-action="SetStatus" asp-route-id="@t.Id" method="post">
+                            <input type="hidden" name="status" value="@s" />
+                            <button class="btn btn-sm btn-light" type="submit">@s.DisplayName()</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@if (Model.IsItTeam)
+{
+    <div class="modal fade" id="resolveModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form class="modal-content" asp-action="SetStatus" asp-route-id="@t.Id" method="post">
+                <input type="hidden" name="status" value="@TicketStatus.Resolved" />
+                <div class="modal-header"><h5 class="modal-title">Resolve @t.Number</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                <div class="modal-body">
+                    <label class="form-label" for="resolution">Resolution</label>
+                    <textarea class="form-control" id="resolution" name="resolution" rows="4" maxlength="2000" required placeholder="What was the cause and what fixed it?">@t.Resolution</textarea>
+                    <div class="form-text">The requester can reply to re-open the ticket if the problem comes back.</div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Mark as resolved</button></div>
+            </form>
+        </div>
+    </div>
+}

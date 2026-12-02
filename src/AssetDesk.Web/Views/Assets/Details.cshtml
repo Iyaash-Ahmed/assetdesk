@@ -1,0 +1,209 @@
+@model Asset
+@{
+    ViewData["Title"] = Model.AssetTag;
+    var today = DateTime.Today;
+    var maintenanceTotal = Model.MaintenanceRecords.Sum(m => m.Cost ?? 0);
+    var ageMonths = Model.PurchaseDate.HasValue ? ((today.Year - Model.PurchaseDate.Value.Year) * 12 + today.Month - Model.PurchaseDate.Value.Month) : (int?)null;
+}
+<div class="breadcrumb-lite"><a asp-action="Index">Assets</a> / @Model.AssetTag</div>
+<div class="page-header">
+    <div>
+        <h1>@Model.Name <span class="text-muted fw-normal">@Model.Brand @Model.Model</span></h1>
+        <div class="subtitle d-flex align-items-center gap-2 flex-wrap">
+            <span class="mono">@Model.AssetTag</span> @Ui.Badge(Model.Status)
+            @if (Model.IsUnderWarranty(today)) { <span class="pill pill-success">Under warranty</span> }
+        </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        @if (Model.Status != AssetStatus.Retired)
+        {
+            @if (Model.AssignedEmployeeId.HasValue)
+            {
+                <button class="btn btn-light" data-bs-toggle="modal" data-bs-target="#returnModal"><i class="bi bi-box-arrow-in-left me-1"></i>Return</button>
+                <a class="btn btn-light" asp-action="Assign" asp-route-id="@Model.Id"><i class="bi bi-arrow-left-right me-1"></i>Reassign</a>
+            }
+            else
+            {
+                <a class="btn btn-primary" asp-action="Assign" asp-route-id="@Model.Id"><i class="bi bi-person-plus me-1"></i>Assign</a>
+            }
+        }
+        <a class="btn btn-light" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil me-1"></i>Edit</a>
+        <div class="dropdown">
+            <button class="btn btn-light" data-bs-toggle="dropdown" aria-label="More actions"><i class="bi bi-three-dots"></i></button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                <li><a class="dropdown-item" asp-controller="Tickets" asp-action="Create" asp-route-assetId="@Model.Id"><i class="bi bi-life-preserver me-2"></i>Log a ticket</a></li>
+                <li><a class="dropdown-item" asp-controller="Maintenance" asp-action="Create" asp-route-assetId="@Model.Id"><i class="bi bi-tools me-2"></i>Add maintenance record</a></li>
+                <li><hr class="dropdown-divider" /></li>
+                @foreach (var s in new[] { AssetStatus.InStock, AssetStatus.Deployed, AssetStatus.InRepair, AssetStatus.Retired }.Where(s => s != Model.Status))
+                {
+                    <li>
+                        <form asp-action="SetStatus" asp-route-id="@Model.Id" method="post">
+                            <input type="hidden" name="status" value="@s" />
+                            <button class="dropdown-item" type="submit"><i class="bi bi-flag me-2"></i>Mark as @s.DisplayName().ToLowerInvariant()</button>
+                        </form>
+                    </li>
+                }
+                @if (User.IsInRole(Roles.Admin))
+                {
+                    <li><hr class="dropdown-divider" /></li>
+                    <li><button class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#deleteModal"><i class="bi bi-trash me-2"></i>Delete asset</button></li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="card-ad mb-3">
+            <div class="card-head"><h2>Details</h2></div>
+            <div class="card-body">
+                <dl class="dl-grid">
+                    <dt>Category</dt><dd>@Model.Category?.Name</dd>
+                    <dt>Serial number</dt><dd class="mono">@(Model.SerialNumber ?? "-")</dd>
+                    <dt>Assigned to</dt>
+                    <dd>
+                        @if (Model.AssignedEmployee != null)
+                        {
+                            <a asp-controller="Employees" asp-action="Details" asp-route-id="@Model.AssignedEmployee.Id">@Model.AssignedEmployee.FullName</a>
+                            <div class="cell-sub">@Model.AssignedEmployee.Designation, @Model.AssignedEmployee.Department?.Name</div>
+                        }
+                        else { <span class="text-muted">Not assigned</span> }
+                    </dd>
+                    <dt>Location</dt><dd>@(Model.Location ?? "-")</dd>
+                    <dt>Notes</dt><dd style="white-space:pre-line">@(Model.Notes ?? "-")</dd>
+                </dl>
+            </div>
+        </div>
+        <div class="card-ad">
+            <div class="card-head"><h2>Purchase and warranty</h2></div>
+            <div class="card-body">
+                <dl class="dl-grid">
+                    <dt>Purchase date</dt><dd>@Format.Date(Model.PurchaseDate)@(ageMonths.HasValue ? $" ({ageMonths / 12} y {ageMonths % 12} m old)" : "")</dd>
+                    <dt>Purchase cost</dt><dd>@Format.Money(Model.PurchaseCost)</dd>
+                    <dt>Supplier</dt><dd>@(Model.Supplier ?? "-")</dd>
+                    <dt>Warranty expiry</dt><dd>@Ui.Warranty(Model.WarrantyExpiry, today)</dd>
+                    <dt>Maintenance spend</dt><dd>@Format.Money(maintenanceTotal)</dd>
+                    <dt>Last updated</dt><dd>@Format.DateTime(Model.UpdatedAt)</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card-ad mb-3">
+            <div class="card-head"><h2>Assignment history</h2><span class="small text-muted">@Model.Assignments.Count record(s)</span></div>
+            @if (!Model.Assignments.Any())
+            {
+                <div class="empty"><i class="bi bi-clock-history"></i>This asset has never been assigned.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-ad">
+                        <thead><tr><th>Employee</th><th>Assigned</th><th>Returned</th><th>Notes</th></tr></thead>
+                        <tbody>
+                        @foreach (var h in Model.Assignments)
+                        {
+                            <tr>
+                                <td><a asp-controller="Employees" asp-action="Details" asp-route-id="@h.EmployeeId" class="cell-main">@h.Employee?.FullName</a>
+                                    <div class="cell-sub">by @h.RecordedBy</div></td>
+                                <td>@Format.Date(h.AssignedAt)</td>
+                                <td>@(h.ReturnedAt.HasValue ? Format.Date(h.ReturnedAt) : Html.Raw("<span class=\"pill pill-success\">Current</span>"))</td>
+                                <td class="small">@h.Notes</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="card-ad mb-3">
+            <div class="card-head">
+                <h2>Maintenance</h2>
+                <a class="btn btn-sm btn-light" asp-controller="Maintenance" asp-action="Create" asp-route-assetId="@Model.Id"><i class="bi bi-plus-lg me-1"></i>Add record</a>
+            </div>
+            @if (!Model.MaintenanceRecords.Any())
+            {
+                <div class="empty"><i class="bi bi-tools"></i>No maintenance recorded.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-ad">
+                        <thead><tr><th>Date</th><th>Work done</th><th class="text-end">Cost</th><th></th></tr></thead>
+                        <tbody>
+                        @foreach (var m in Model.MaintenanceRecords)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@Format.Date(m.PerformedOn)</td>
+                                <td><div class="cell-main">@m.Type.DisplayName()</div><div class="cell-sub">@m.Description@(m.PerformedBy != null ? " · " + m.PerformedBy : "")</div></td>
+                                <td class="text-end text-nowrap">@Format.Money(m.Cost)</td>
+                                <td class="text-end">
+                                    <form asp-controller="Maintenance" asp-action="Delete" asp-route-id="@m.Id" method="post" onsubmit="return confirm('Remove this maintenance record?');">
+                                        <button class="btn btn-sm btn-link text-muted p-0" title="Remove"><i class="bi bi-x-lg"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="card-ad">
+            <div class="card-head">
+                <h2>Support tickets</h2>
+                <a class="btn btn-sm btn-light" asp-controller="Tickets" asp-action="Create" asp-route-assetId="@Model.Id"><i class="bi bi-plus-lg me-1"></i>Log ticket</a>
+            </div>
+            @if (!Model.Tickets.Any())
+            {
+                <div class="empty"><i class="bi bi-life-preserver"></i>No tickets for this asset.</div>
+            }
+            else
+            {
+                <ul class="list-plain">
+                    @foreach (var t in Model.Tickets)
+                    {
+                        <li>
+                            <div>
+                                <a class="cell-main" asp-controller="Tickets" asp-action="Details" asp-route-id="@t.Id">@t.Title</a>
+                                <div class="cell-sub"><span class="mono">@t.Number</span> &middot; @Format.Date(t.CreatedAt.ToLocalTime())</div>
+                            </div>
+                            @Ui.Badge(t.Status)
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="returnModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" asp-action="Return" asp-route-id="@Model.Id" method="post">
+            <div class="modal-header"><h5 class="modal-title">Return @Model.AssetTag to stock</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body">
+                <p class="text-muted small">The asset will be checked in from @Model.AssignedEmployee?.FullName and marked as in stock.</p>
+                <label class="form-label" for="notes">Notes (optional)</label>
+                <input class="form-control" id="notes" name="notes" maxlength="200" placeholder="e.g. Returned on transfer, charger included" />
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary" type="submit">Return asset</button></div>
+        </form>
+    </div>
+</div>
+
+@if (User.IsInRole(Roles.Admin))
+{
+    <div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form class="modal-content" asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                <div class="modal-header"><h5 class="modal-title">Delete @Model.AssetTag?</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                <div class="modal-body text-muted">This permanently removes the asset with its assignment and maintenance history. To keep the history, mark it as retired instead.</div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button class="btn btn-danger" type="submit">Delete permanently</button></div>
+            </form>
+        </div>
+    </div>
+}

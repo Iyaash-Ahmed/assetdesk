@@ -1,0 +1,71 @@
+@model TicketFormViewModel
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "New ticket" : $"Edit {ViewBag.Number}";
+}
+<div class="breadcrumb-lite"><a asp-action="Index">@(Model.IsItTeam ? "Tickets" : "My requests")</a> / @(isNew ? "New" : ViewBag.Number)</div>
+<div class="page-header">
+    <div>
+        <h1>@(isNew ? "New support ticket" : "Edit ticket")</h1>
+        <div class="subtitle">@(isNew ? "Describe the problem. The IT team is notified in the helpdesk queue." : "Update the ticket details.")</div>
+    </div>
+</div>
+
+<form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@(isNew ? null : Model.Id)" method="post">
+    <input type="hidden" asp-for="Id" />
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="card-ad">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label asp-for="Title" class="form-label"></label>
+                        <input asp-for="Title" class="form-control" />
+                        <span asp-validation-for="Title" class="text-danger"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Description" class="form-label"></label>
+                        <textarea asp-for="Description" class="form-control" rows="7"></textarea>
+                        <span asp-validation-for="Description" class="text-danger"></span>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Category" class="form-label"></label>
+                            <select asp-for="Category" asp-items="EnumExtensions.ToSelectList<TicketCategory>(Model.Category)" class="form-select"></select>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Priority" class="form-label"></label>
+                            <select asp-for="Priority" asp-items="EnumExtensions.ToSelectList<TicketPriority>(Model.Priority)" class="form-select"></select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card-ad mb-3">
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label asp-for="AssetId" class="form-label"></label>
+                        <select asp-for="AssetId" asp-items="Model.Assets" class="form-select"><option value="">None</option></select>
+                        <div class="form-text">The asset tag is on the label stuck to the device.</div>
+                    </div>
+                    @if (Model.IsItTeam)
+                    {
+                        <div class="mb-3">
+                            <label asp-for="EmployeeId" class="form-label"></label>
+                            <select asp-for="EmployeeId" asp-items="Model.Employees" class="form-select"><option value="">None</option></select>
+                        </div>
+                        <div>
+                            <label asp-for="AssignedToId" class="form-label"></label>
+                            <select asp-for="AssignedToId" asp-items="Model.Technicians" class="form-select"><option value="">Unassigned</option></select>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">@(isNew ? "Submit ticket" : "Save changes")</button>
+                <a class="btn btn-light" asp-action="@(isNew ? "Index" : "Details")" asp-route-id="@(isNew ? null : Model.Id)">Cancel</a>
+            </div>
+        </div>
+    </div>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

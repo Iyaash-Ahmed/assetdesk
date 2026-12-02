@@ -1,0 +1,31 @@
+@model AssignAssetViewModel
+@{
+    ViewData["Title"] = $"Assign {Model.AssetTag}";
+}
+<div class="breadcrumb-lite"><a asp-action="Index">Assets</a> / <a asp-action="Details" asp-route-id="@Model.AssetId">@Model.AssetTag</a> / Assign</div>
+<div class="page-header">
+    <div>
+        <h1>Assign asset</h1>
+        <div class="subtitle"><span class="mono">@Model.AssetTag</span> &middot; @Model.AssetName</div>
+    </div>
+</div>
+<div class="card-ad" style="max-width:560px">
+    <div class="card-body">
+        <form asp-action="Assign" method="post">
+            <input type="hidden" asp-for="AssetId" />
+            <div class="mb-3">
+                <label asp-for="EmployeeId" class="form-label"></label>
+                <select asp-for="EmployeeId" asp-items="Model.Employees" class="form-select"><option value="">Choose an employee...</option></select>
+                <span asp-validation-for="EmployeeId" class="text-danger"></span>
+                <div class="form-text">If the asset is currently assigned, it is checked in from that person first.</div>
+            </div>
+            <div class="mb-4">
+                <label asp-for="Notes" class="form-label">Notes (optional)</label>
+                <input asp-for="Notes" class="form-control" placeholder="e.g. Issued with charger and bag" />
+            </div>
+            <button type="submit" class="btn btn-primary">Assign</button>
+            <a class="btn btn-light" asp-action="Details" asp-route-id="@Model.AssetId">Cancel</a>
+        </form>
+    </div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

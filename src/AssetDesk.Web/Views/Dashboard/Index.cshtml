@@ -1,0 +1,170 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var today = DateTime.Today;
+    var inUse = Model.AssetsByStatus.GetValueOrDefault(AssetStatus.Assigned) + Model.AssetsByStatus.GetValueOrDefault(AssetStatus.Deployed);
+    var utilisation = Model.TotalAssets == 0 ? 0 : (int)Math.Round(100.0 * inUse / Model.TotalAssets);
+}
+<div class="page-header">
+    <div>
+        <h1>Dashboard</h1>
+        <div class="subtitle">Inventory and helpdesk overview for @today.ToString("dddd, d MMMM yyyy")</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-light" asp-controller="Assets" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Add asset</a>
+        <a class="btn btn-primary" asp-controller="Tickets" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>New ticket</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-sm-6 col-xl-3">
+        <a class="card-ad stat d-block text-reset h-100" asp-controller="Assets" asp-action="Index">
+            <div class="label"><span class="stat-icon ic-blue"><i class="bi bi-pc-display"></i></span>Total assets</div>
+            <div class="value">@Model.TotalAssets</div>
+            <div class="hint">@inUse in use &middot; @utilisation% utilisation</div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card-ad stat h-100">
+            <div class="label"><span class="stat-icon ic-green"><i class="bi bi-cash-stack"></i></span>Active asset value</div>
+            <div class="value">@Format.Money(Model.ActiveAssetValue).Replace(".00", "")</div>
+            <div class="hint">Purchase cost, excluding retired items</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a class="card-ad stat d-block text-reset h-100" asp-controller="Tickets" asp-action="Index">
+            <div class="label"><span class="stat-icon ic-amber"><i class="bi bi-life-preserver"></i></span>Open tickets</div>
+            <div class="value">@Model.OpenTickets</div>
+            <div class="hint">@Model.UrgentOpenTickets high or critical &middot; @Model.UnassignedTickets unassigned</div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card-ad stat h-100">
+            <div class="label"><span class="stat-icon ic-red"><i class="bi bi-stopwatch"></i></span>Avg. resolution time</div>
+            <div class="value">@(Model.AverageResolutionHours.HasValue ? $"{Model.AverageResolutionHours:0.#} h" : "-")</div>
+            <div class="hint">@Model.ResolvedLast30Days tickets resolved in the last 30 days</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <div class="card-ad h-100">
+            <div class="card-head"><h2>Assets by category</h2><span class="small text-muted">Excludes retired</span></div>
+            <div class="card-body"><div class="chart-box"><canvas id="categoryChart" aria-label="Assets by category"></canvas></div></div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card-ad h-100">
+            <div class="card-head"><h2>Tickets opened per week</h2><span class="small text-muted">Last 8 weeks</span></div>
+            <div class="card-body"><div class="chart-box"><canvas id="weeklyChart" aria-label="Tickets per week"></canvas></div></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-7">
+        <div class="card-ad h-100">
+            <div class="card-head">
+                <h2>Recent tickets</h2>
+                <a class="small" asp-controller="Tickets" asp-action="Index">View all</a>
+            </div>
+            @if (Model.RecentTickets.Count == 0)
+            {
+                <div class="empty"><i class="bi bi-inbox"></i>No tickets yet.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-ad">
+                        <thead><tr><th>Ticket</th><th>Priority</th><th>Status</th><th>Assigned to</th></tr></thead>
+                        <tbody>
+                        @foreach (var t in Model.RecentTickets)
+                        {
+                            <tr>
+                                <td>
+                                    <a class="cell-main" asp-controller="Tickets" asp-action="Details" asp-route-id="@t.Id">@t.Title</a>
+                                    <div class="cell-sub"><span class="mono">@t.Number</span> &middot; @Format.Ago(t.CreatedAt)@(t.Employee != null ? " · " + t.Employee.FullName : "")</div>
+                                </td>
+                                <td>@Ui.Badge(t.Priority)</td>
+                                <td>@Ui.Badge(t.Status)</td>
+                                <td>@(t.AssignedTo?.FullName ?? "Unassigned")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="col-xl-5">
+        <div class="card-ad mb-3">
+            <div class="card-head">
+                <h2>Warranties expiring in 60 days</h2>
+                <a class="small" asp-controller="Assets" asp-action="Index" asp-route-warranty="expiring">View all</a>
+            </div>
+            @if (Model.ExpiringWarranties.Count == 0)
+            {
+                <div class="empty"><i class="bi bi-shield-check"></i>No warranties expire in the next 60 days.</div>
+            }
+            else
+            {
+                <ul class="list-plain">
+                    @foreach (var a in Model.ExpiringWarranties)
+                    {
+                        var days = (a.WarrantyExpiry!.Value.Date - today).Days;
+                        <li>
+                            <div>
+                                <a class="cell-main" asp-controller="Assets" asp-action="Details" asp-route-id="@a.Id">@a.Name</a>
+                                <div class="cell-sub"><span class="mono">@a.AssetTag</span> &middot; @a.Brand @a.Model</div>
+                            </div>
+                            <span class="pill @(days <= 14 ? "pill-danger" : "pill-warning")">@days d left</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+        <div class="card-ad">
+            <div class="card-head"><h2>Asset status</h2></div>
+            <ul class="list-plain">
+                @foreach (var (status, count) in Model.AssetsByStatus)
+                {
+                    <li>
+                        <a class="text-reset" asp-controller="Assets" asp-action="Index" asp-route-status="@status">@Ui.Badge(status)</a>
+                        <span class="fw-semibold">@count</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="~/lib/chart.js/chart.umd.min.js"></script>
+<script>
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.color = '#6b7280';
+    const grid = { color: '#eef1f5' };
+
+    new Chart(document.getElementById('categoryChart'), {
+        type: 'bar',
+        data: {
+            labels: @Json.Serialize(Model.AssetsByCategory.Select(x => x.Label)),
+            datasets: [{ data: @Json.Serialize(Model.AssetsByCategory.Select(x => x.Count)), backgroundColor: '#2563eb', borderRadius: 5, maxBarThickness: 18 }]
+        },
+        options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } },
+                   scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid }, y: { grid: { display: false } } } }
+    });
+
+    new Chart(document.getElementById('weeklyChart'), {
+        type: 'line',
+        data: {
+            labels: @Json.Serialize(Model.TicketsPerWeek.Select(x => x.Label)),
+            datasets: [{ data: @Json.Serialize(Model.TicketsPerWeek.Select(x => x.Count)), borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,.08)',
+                         fill: true, cubicInterpolationMode: 'monotone', pointRadius: 3, pointBackgroundColor: '#2563eb' }]
+        },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+                   scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid }, x: { grid: { display: false } } } }
+    });
+</script>
+}

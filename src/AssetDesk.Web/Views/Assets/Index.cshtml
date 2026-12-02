@@ -1,0 +1,90 @@
+@model AssetListViewModel
+@{
+    ViewData["Title"] = "Assets";
+    var today = DateTime.Today;
+    var p = Model.Assets;
+}
+<div class="page-header">
+    <div>
+        <h1>Assets</h1>
+        <div class="subtitle">Hardware register: @p.TotalCount item@(p.TotalCount == 1 ? "" : "s") match the current filters</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-light" asp-action="Export" asp-route-search="@Model.Search" asp-route-categoryId="@Model.CategoryId"
+           asp-route-status="@Model.Status" asp-route-warranty="@Model.Warranty"><i class="bi bi-download me-1"></i>Export CSV</a>
+        <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Add asset</a>
+    </div>
+</div>
+
+<div class="card-ad">
+    <form method="get" class="filter-bar">
+        <input type="search" name="search" value="@Model.Search" class="form-control" style="max-width:260px" placeholder="Tag, name, serial, user..." />
+        <select name="categoryId" class="form-select" style="max-width:180px" asp-items="Model.Categories">
+            <option value="">All categories</option>
+        </select>
+        <select name="status" class="form-select" style="max-width:150px" asp-items="EnumExtensions.ToSelectList(Model.Status)">
+            <option value="">Any status</option>
+        </select>
+        <select name="warranty" class="form-select" style="max-width:190px">
+            <option value="">Any warranty</option>
+            <option value="active" selected="@(Model.Warranty == "active")">Under warranty</option>
+            <option value="expiring" selected="@(Model.Warranty == "expiring")">Expiring in 60 days</option>
+            <option value="expired" selected="@(Model.Warranty == "expired")">Expired</option>
+        </select>
+        <select name="sort" class="form-select" style="max-width:170px">
+            <option value="tag" selected="@(Model.Sort == "tag")">Sort: asset tag</option>
+            <option value="name" selected="@(Model.Sort == "name")">Sort: name</option>
+            <option value="status" selected="@(Model.Sort == "status")">Sort: status</option>
+            <option value="warranty" selected="@(Model.Sort == "warranty")">Sort: warranty expiry</option>
+            <option value="purchased" selected="@(Model.Sort == "purchased")">Sort: newest purchase</option>
+            <option value="updated" selected="@(Model.Sort == "updated")">Sort: recently updated</option>
+        </select>
+        <button class="btn btn-light" type="submit"><i class="bi bi-funnel me-1"></i>Apply</button>
+        @if (!string.IsNullOrEmpty(Model.Search) || Model.CategoryId.HasValue || Model.Status.HasValue || !string.IsNullOrEmpty(Model.Warranty))
+        {
+            <a class="btn btn-link text-muted" asp-action="Index">Clear</a>
+        }
+    </form>
+
+    @if (p.Items.Count == 0)
+    {
+        <div class="empty"><i class="bi bi-search"></i>No assets match these filters.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-ad">
+                <thead>
+                <tr><th>Asset</th><th>Category</th><th>Serial number</th><th>Status</th><th>Assigned to / location</th><th>Warranty</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var a in p.Items)
+                {
+                    <tr>
+                        <td>
+                            <a class="cell-main" asp-action="Details" asp-route-id="@a.Id">@a.Name</a>
+                            <div class="cell-sub"><span class="mono">@a.AssetTag</span> &middot; @a.Brand @a.Model</div>
+                        </td>
+                        <td>@a.Category?.Name</td>
+                        <td class="mono">@(a.SerialNumber ?? "-")</td>
+                        <td>@Ui.Badge(a.Status)</td>
+                        <td>
+                            @if (a.AssignedEmployee != null)
+                            {
+                                <a asp-controller="Employees" asp-action="Details" asp-route-id="@a.AssignedEmployee.Id" class="text-reset">@a.AssignedEmployee.FullName</a>
+                                <div class="cell-sub">@a.AssignedEmployee.Department?.Name</div>
+                            }
+                            else
+                            {
+                                <span>@(a.Location ?? "-")</span>
+                            }
+                        </td>
+                        <td>@Ui.Warranty(a.WarrantyExpiry, today)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="(p.PageNumber, p.TotalPages, p.FirstItem, p.LastItem, p.TotalCount)" />
+    }
+</div>

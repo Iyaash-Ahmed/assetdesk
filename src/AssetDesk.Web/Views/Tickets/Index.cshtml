@@ -1,0 +1,89 @@
+@model TicketListViewModel
+@{
+    ViewData["Title"] = Model.IsItTeam ? "Tickets" : "My requests";
+    var p = Model.Tickets;
+    var tabs = Model.IsItTeam
+        ? new[] { ("open", "Open"), ("mine", "Assigned to me"), ("unassigned", "Unassigned"), ("closed", "Resolved and closed"), ("all", "All") }
+        : new[] { ("open", "Open"), ("closed", "Resolved and closed"), ("all", "All") };
+}
+<div class="page-header">
+    <div>
+        <h1>@ViewData["Title"]</h1>
+        <div class="subtitle">@(Model.IsItTeam ? "Helpdesk queue, most urgent first" : "Support requests you have raised with the IT team")</div>
+    </div>
+    <div class="d-flex gap-2">
+        @if (Model.IsItTeam)
+        {
+            <a class="btn btn-light" asp-action="Export" asp-route-view="@Model.View" asp-route-search="@Model.Search" asp-route-status="@Model.Status"
+               asp-route-priority="@Model.Priority" asp-route-category="@Model.Category"><i class="bi bi-download me-1"></i>Export CSV</a>
+        }
+        <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>New ticket</a>
+    </div>
+</div>
+
+<div class="card-ad">
+    <nav class="tabs-lite">
+        @foreach (var (key, label) in tabs)
+        {
+            <a class="@(Model.View == key ? "active" : "")" asp-action="Index" asp-route-view="@key">@label</a>
+        }
+    </nav>
+    <form method="get" class="filter-bar">
+        <input type="hidden" name="view" value="@Model.View" />
+        <input type="search" name="search" value="@Model.Search" class="form-control" style="max-width:260px" placeholder="Number, title, asset tag..." />
+        <select name="priority" class="form-select" style="max-width:150px" asp-items="EnumExtensions.ToSelectList(Model.Priority)">
+            <option value="">Any priority</option>
+        </select>
+        <select name="category" class="form-select" style="max-width:190px" asp-items="EnumExtensions.ToSelectList(Model.Category)">
+            <option value="">Any category</option>
+        </select>
+        <select name="status" class="form-select" style="max-width:150px" asp-items="EnumExtensions.ToSelectList(Model.Status)">
+            <option value="">Any status</option>
+        </select>
+        <button class="btn btn-light" type="submit"><i class="bi bi-funnel me-1"></i>Apply</button>
+        @if (!string.IsNullOrEmpty(Model.Search) || Model.Priority.HasValue || Model.Category.HasValue || Model.Status.HasValue)
+        {
+            <a class="btn btn-link text-muted" asp-action="Index" asp-route-view="@Model.View">Clear</a>
+        }
+    </form>
+
+    @if (p.Items.Count == 0)
+    {
+        <div class="empty"><i class="bi bi-inbox"></i>No tickets here.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-ad">
+                <thead><tr><th>Ticket</th><th>Category</th><th>Priority</th><th>Status</th><th>Asset</th>@if (Model.IsItTeam) {<th>Assigned to</th>}<th>Updated</th></tr></thead>
+                <tbody>
+                @foreach (var t in p.Items)
+                {
+                    <tr>
+                        <td style="min-width:260px">
+                            <a class="cell-main" asp-action="Details" asp-route-id="@t.Id">@t.Title</a>
+                            <div class="cell-sub"><span class="mono">@t.Number</span> &middot; opened @Format.Ago(t.CreatedAt)@(t.Employee != null ? " for " + t.Employee.FullName : "")</div>
+                        </td>
+                        <td>@t.Category.DisplayName()</td>
+                        <td>@Ui.Badge(t.Priority)</td>
+                        <td>@Ui.Badge(t.Status)</td>
+                        <td>@if (t.Asset != null) {<span class="mono">@t.Asset.AssetTag</span>} else {<span class="text-muted">-</span>}</td>
+                        @if (Model.IsItTeam)
+                        {
+                            <td>
+                                @if (t.AssignedTo != null)
+                                {
+                                    <span class="d-inline-flex align-items-center gap-2"><span class="avatar avatar-sm">@Ui.Initials(t.AssignedTo.FullName)</span>@t.AssignedTo.FullName</span>
+                                }
+                                else { <span class="text-muted">Unassigned</span> }
+                            </td>
+                        }
+                        <td class="text-nowrap small text-muted">@Format.Ago(t.UpdatedAt)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="(p.PageNumber, p.TotalPages, p.FirstItem, p.LastItem, p.TotalCount)" />
+    }
+</div>
